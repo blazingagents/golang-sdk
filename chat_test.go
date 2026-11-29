@@ -53,7 +53,7 @@ func TestChatSendCreatesASession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: "/v1/agents/" + string(ids.agent) + "/sessions", RespHeader: ids.created(),
+	m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: "/v1/turns/agents/" + string(ids.agent) + "/sessions", RespHeader: ids.created(),
 		Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message","userId":"u1","metadata":{"k":"v"},"functions":{"lookup":{"description":"Look up.","inputSchema":{"type":"object"}}}}`,
 		SSE:  []string{"data: {\"type\":\"start\"}\n", "\ndata: {\"type\":\"text-delta\",\"delta\":\"hé", "\"}\r\n\r\n", "data: [DONE]\n\n", " \r\n"}, Status: 201})
 	stream, err := m.Client().Chat.Send(context.Background(), ids.agent, chatInput(), ba.ChatParams{UserID: new("u1"), Metadata: ba.Metadata{"k": "v"}, Functions: fns})
@@ -73,7 +73,7 @@ func TestChatSendCreatesASession(t *testing.T) {
 
 func TestChatInputs(t *testing.T) {
 	ids := newChatIDs()
-	sessionPath := "/v1/agents/" + string(ids.agent) + "/sessions/" + string(ids.session)
+	turnPath := "/v1/turns/agents/" + string(ids.agent) + "/sessions/" + string(ids.session)
 	turn := http.Header{"X-Ba-Turn-Id": {ids.turn}}
 	prompt := ba.PromptID(testkit.ID(op.IDPatterns["PromptID"]))
 	open := func(t *testing.T, e testkit.Exchange, call func(ctx context.Context, c *ba.Client) (*ba.ChatStream, error)) {
@@ -93,25 +93,25 @@ func TestChatInputs(t *testing.T) {
 		}
 	}
 	t.Run("resume with a saved prompt", func(t *testing.T) {
-		open(t, testkit.Exchange{Op: "resumeSessionTurn", Path: sessionPath, Body: `{"promptId":"` + string(prompt) + `","variables":{"name":"Ada"},"trigger":"submit-message"}`},
+		open(t, testkit.Exchange{Op: "resumeSessionTurn", Path: turnPath, Body: `{"promptId":"` + string(prompt) + `","variables":{"name":"Ada"},"trigger":"submit-message"}`},
 			func(ctx context.Context, c *ba.Client) (*ba.ChatStream, error) {
 				return c.Chat.Send(ctx, ids.agent, ba.SavedPrompt{ID: prompt, Variables: map[string]string{"name": "Ada"}}, ba.ChatParams{SessionID: ids.session})
 			})
 	})
 	t.Run("regenerate a message", func(t *testing.T) {
-		open(t, testkit.Exchange{Op: "resumeSessionTurn", Path: sessionPath, Body: `{"messages":[` + chatMessage + `],"trigger":"regenerate-message","messageId":"a1"}`},
+		open(t, testkit.Exchange{Op: "resumeSessionTurn", Path: turnPath, Body: `{"messages":[` + chatMessage + `],"trigger":"regenerate-message","messageId":"a1"}`},
 			func(ctx context.Context, c *ba.Client) (*ba.ChatStream, error) {
 				return c.Chat.Regenerate(ctx, ids.agent, ids.session, ba.NewUserMessage("m1", ba.TextPart{Text: "hi"}), ba.RegenerateParams{MessageID: new("a1")})
 			})
 	})
 	t.Run("regenerate from a saved prompt", func(t *testing.T) {
-		open(t, testkit.Exchange{Op: "resumeSessionTurn", Path: sessionPath, Body: `{"promptId":"` + string(prompt) + `","trigger":"regenerate-message","userId":"u"}`},
+		open(t, testkit.Exchange{Op: "resumeSessionTurn", Path: turnPath, Body: `{"promptId":"` + string(prompt) + `","trigger":"regenerate-message","userId":"u"}`},
 			func(ctx context.Context, c *ba.Client) (*ba.ChatStream, error) {
 				return c.Chat.Regenerate(ctx, ids.agent, ids.session, ba.SavedPrompt{ID: prompt}, ba.RegenerateParams{UserID: new("u")})
 			})
 	})
 	t.Run("continue tool approvals", func(t *testing.T) {
-		open(t, testkit.Exchange{Op: "continueToolApprovals", Path: sessionPath + "/tool-approvals/continue",
+		open(t, testkit.Exchange{Op: "continueToolApprovals", Path: turnPath + "/tool-approvals/continue",
 			Body: `{"decisions":[{"approvalId":"a1","approved":true},{"approvalId":"a2","approved":false,"reason":"no"},{"approvalId":"a3","approved":false}]}`},
 			func(ctx context.Context, c *ba.Client) (*ba.ChatStream, error) {
 				return c.Chat.Continue(ctx, ids.agent, ids.session, []ba.ToolApprovalDecision{ba.Approve("a1"), ba.Deny("a2", "no"), ba.Deny("a3", "")}, ba.ContinueParams{})
@@ -154,6 +154,7 @@ func TestChatInputs(t *testing.T) {
 func TestChatHandshake(t *testing.T) {
 	ids := newChatIDs()
 	base := "/v1/agents/" + string(ids.agent) + "/sessions"
+	turnBase := "/v1/turns/agents/" + string(ids.agent) + "/sessions"
 	for _, tc := range []struct {
 		name   string
 		header http.Header
@@ -168,7 +169,7 @@ func TestChatHandshake(t *testing.T) {
 			m := testkit.New(t)
 			var seen []ba.ResponseObservation
 			c := m.Client(ba.WithObserver(func(o ba.ResponseObservation) { seen = append(seen, o) }))
-			m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: base, Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message"}`, Status: 201, RespHeader: tc.header, SSE: []string{}})
+			m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: turnBase, Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message"}`, Status: 201, RespHeader: tc.header, SSE: []string{}})
 			_, err := c.Chat.Send(context.Background(), ids.agent, chatInput(), ba.ChatParams{})
 			if se := (*ba.StreamError)(nil); !errors.As(err, &se) || se.Kind != tc.kind || se.Meta.Status != 201 {
 				t.Fatalf("error %v, want %s", err, tc.kind)
@@ -180,7 +181,7 @@ func TestChatHandshake(t *testing.T) {
 	}
 	t.Run("API error", func(t *testing.T) {
 		m := testkit.New(t)
-		m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: base, Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message"}`, Status: 429,
+		m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: turnBase, Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message"}`, Status: 429,
 			RespBody: `{"error":{"code":"rate_limited","message":"Too many"}}`})
 		_, err := m.Client().Chat.Send(context.Background(), ids.agent, chatInput(), ba.ChatParams{})
 		if err == nil || err.Error() != "blazingagents: createSessionTurn: 429 rate_limited: Too many" {
@@ -276,7 +277,7 @@ func TestChatWriteTo(t *testing.T) {
 	})
 	t.Run("a resumed turn relays no Location", func(t *testing.T) {
 		m := testkit.New(t)
-		m.Expect(testkit.Exchange{Op: "resumeSessionTurn", Path: "/v1/agents/" + string(ids.agent) + "/sessions/" + string(ids.session), BodyFunc: func([]byte) error { return nil }, RespHeader: http.Header{"X-Ba-Turn-Id": {ids.turn}}, SSE: []string{"data: a\n\n"}})
+		m.Expect(testkit.Exchange{Op: "resumeSessionTurn", Path: "/v1/turns/agents/" + string(ids.agent) + "/sessions/" + string(ids.session), BodyFunc: func([]byte) error { return nil }, RespHeader: http.Header{"X-Ba-Turn-Id": {ids.turn}}, SSE: []string{"data: a\n\n"}})
 		stream, err := m.Client().Chat.Send(context.Background(), ids.agent, chatInput(), ba.ChatParams{SessionID: ids.session})
 		if err != nil {
 			t.Fatal(err)

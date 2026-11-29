@@ -19,7 +19,9 @@ type generationTriage struct {
 
 const generationTriageSchema = `{"type":"object","properties":{"priority":{"type":"integer","description":"1 (urgent) to 4"},"summary":{"type":"string"}},"required":["priority","summary"],"additionalProperties":false}`
 
-func generationPath(agent ba.AgentID) string { return "/v1/agents/" + string(agent) + "/generation" }
+func generationPath(agent ba.AgentID) string {
+	return "/v1/turns/agents/" + string(agent) + "/generation"
+}
 
 func generationAgent() ba.AgentID { return ba.AgentID(testkit.ID(op.IDPatterns["AgentID"])) }
 

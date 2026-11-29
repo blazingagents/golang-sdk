@@ -75,9 +75,9 @@ func ClaimChatFunctionCall(agentID, sessionID, functionCallID string) UserScoped
 	return UserScoped{Request{Op: claimChatFunctionCall, Segments: []string{agentID, sessionID, functionCallID}}}
 }
 
-var continueToolApprovals = &Operation{ID: "continueToolApprovals", Method: "POST", Path: "/v1/agents/{agentId}/sessions/{sessionId}/tool-approvals/continue", Params: []string{"agentId", "sessionId"}, Body: JSONBody, Response: SSE, UserScoped: true}
+var continueToolApprovals = &Operation{ID: "continueToolApprovals", Method: "POST", Path: "/v1/turns/agents/{agentId}/sessions/{sessionId}/tool-approvals/continue", Params: []string{"agentId", "sessionId"}, Body: JSONBody, Response: SSE, UserScoped: true}
 
-// ContinueToolApprovals is POST /v1/agents/{agentId}/sessions/{sessionId}/tool-approvals/continue.
+// ContinueToolApprovals is POST /v1/turns/agents/{agentId}/sessions/{sessionId}/tool-approvals/continue.
 func ContinueToolApprovals(agentID, sessionID string) UserScoped {
 	return UserScoped{Request{Op: continueToolApprovals, Segments: []string{agentID, sessionID}}}
 }
@@ -145,9 +145,9 @@ func CreateProvider() TenantOnly {
 	return TenantOnly{Request{Op: createProvider}}
 }
 
-var createSessionTurn = &Operation{ID: "createSessionTurn", Method: "POST", Path: "/v1/agents/{agentId}/sessions", Params: []string{"agentId"}, Body: JSONBody, Response: SSE, UserScoped: true}
+var createSessionTurn = &Operation{ID: "createSessionTurn", Method: "POST", Path: "/v1/turns/agents/{agentId}/sessions", Params: []string{"agentId"}, Body: JSONBody, Response: SSE, UserScoped: true}
 
-// CreateSessionTurn is POST /v1/agents/{agentId}/sessions.
+// CreateSessionTurn is POST /v1/turns/agents/{agentId}/sessions.
 func CreateSessionTurn(agentID string) UserScoped {
 	return UserScoped{Request{Op: createSessionTurn, Segments: []string{agentID}}}
 }
@@ -320,9 +320,9 @@ func ForkSession(agentID, sessionID string) UserScoped {
 	return UserScoped{Request{Op: forkSession, Segments: []string{agentID, sessionID}}}
 }
 
-var generate = &Operation{ID: "generate", Method: "POST", Path: "/v1/agents/{agentId}/generation", Params: []string{"agentId"}, Body: JSONBody, Response: Text, UserScoped: true}
+var generate = &Operation{ID: "generate", Method: "POST", Path: "/v1/turns/agents/{agentId}/generation", Params: []string{"agentId"}, Body: JSONBody, Response: Text, UserScoped: true}
 
-// Generate is POST /v1/agents/{agentId}/generation.
+// Generate is POST /v1/turns/agents/{agentId}/generation.
 func Generate(agentID string) UserScoped {
 	return UserScoped{Request{Op: generate, Segments: []string{agentID}}}
 }
@@ -670,9 +670,9 @@ func ResolveChatFunctionCall(agentID, sessionID, functionCallID string) UserScop
 	return UserScoped{Request{Op: resolveChatFunctionCall, Segments: []string{agentID, sessionID, functionCallID}}}
 }
 
-var resumeSessionTurn = &Operation{ID: "resumeSessionTurn", Method: "POST", Path: "/v1/agents/{agentId}/sessions/{sessionId}", Params: []string{"agentId", "sessionId"}, Body: JSONBody, Response: SSE, UserScoped: true}
+var resumeSessionTurn = &Operation{ID: "resumeSessionTurn", Method: "POST", Path: "/v1/turns/agents/{agentId}/sessions/{sessionId}", Params: []string{"agentId", "sessionId"}, Body: JSONBody, Response: SSE, UserScoped: true}
 
-// ResumeSessionTurn is POST /v1/agents/{agentId}/sessions/{sessionId}.
+// ResumeSessionTurn is POST /v1/turns/agents/{agentId}/sessions/{sessionId}.
 func ResumeSessionTurn(agentID, sessionID string) UserScoped {
 	return UserScoped{Request{Op: resumeSessionTurn, Segments: []string{agentID, sessionID}}}
 }
