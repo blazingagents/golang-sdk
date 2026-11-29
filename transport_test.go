@@ -83,7 +83,7 @@ func TestTimeouts(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			m := testkit.New(t)
 			c := m.Client(ba.WithTransport(m.Transport()), ba.WithTimeout(time.Minute))
-			m.Expect(testkit.Exchange{Op: "generate", Path: path + "/generation", BodyFunc: func([]byte) error { return nil }, Delay: 2 * time.Minute, SSE: []string{"x"}})
+			m.Expect(testkit.Exchange{Op: "generate", Path: generationPath(id), BodyFunc: func([]byte) error { return nil }, Delay: 2 * time.Minute, SSE: []string{"x"}})
 			if _, err := c.Generation.Completion(context.Background(), id, ba.Text("p"), ba.GenerateParams{}); !errors.As(err, new(*ba.TimeoutError)) {
 				t.Fatalf("error %v", err)
 			}
@@ -97,7 +97,7 @@ func TestTimeouts(t *testing.T) {
 			for i := range chunks {
 				chunks[i] = "x"
 			}
-			m.Expect(testkit.Exchange{Op: "generate", Path: path + "/generation", BodyFunc: func([]byte) error { return nil }, Delay: 59 * time.Second, Interval: time.Minute, SSE: chunks})
+			m.Expect(testkit.Exchange{Op: "generate", Path: generationPath(id), BodyFunc: func([]byte) error { return nil }, Delay: 59 * time.Second, Interval: time.Minute, SSE: chunks})
 			start := time.Now()
 			text, err := c.Generation.Completion(context.Background(), id, ba.Text("p"), ba.GenerateParams{})
 			if err != nil || text != strings.Repeat("x", 10) || time.Since(start) != 59*time.Second+10*time.Minute {
@@ -109,7 +109,7 @@ func TestTimeouts(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			m := testkit.New(t)
 			c := m.Client(ba.WithTransport(m.Transport()), ba.WithStreamIdleTimeout(30*time.Second))
-			m.Expect(testkit.Exchange{Op: "generate", Path: path + "/generation", BodyFunc: func([]byte) error { return nil }, Interval: time.Minute, SSE: []string{"x"}})
+			m.Expect(testkit.Exchange{Op: "generate", Path: generationPath(id), BodyFunc: func([]byte) error { return nil }, Interval: time.Minute, SSE: []string{"x"}})
 			_, err := c.Generation.Completion(context.Background(), id, ba.Text("p"), ba.GenerateParams{})
 			if se := (*ba.StreamError)(nil); !errors.As(err, &se) || se.Kind != ba.StreamRead || !errors.Is(err, ba.ErrStreamIdle) {
 				t.Fatalf("error %v", err)
@@ -231,11 +231,11 @@ func TestHeaderParams(t *testing.T) {
 
 // The error body of a streaming operation is an ordinary document: WithTimeout bounds it.
 func TestStreamingErrorBodyIsBounded(t *testing.T) {
-	id, path := transportAgent()
+	id, _ := transportAgent()
 	synctest.Test(t, func(t *testing.T) {
 		m := testkit.New(t)
 		c := m.Client(ba.WithTransport(m.Transport()), ba.WithTimeout(time.Second))
-		m.Expect(testkit.Exchange{Op: "generate", Path: path + "/generation", BodyFunc: func([]byte) error { return nil },
+		m.Expect(testkit.Exchange{Op: "generate", Path: generationPath(id), BodyFunc: func([]byte) error { return nil },
 			Status: 500, RespBody: `{"error":{"code":"internal","mess`, Hang: true})
 		_, err := c.Generation.Completion(context.Background(), id, ba.Text("p"), ba.GenerateParams{})
 		if te := (*ba.TimeoutError)(nil); !errors.As(err, &te) || te.OperationID != "generate" {

@@ -80,7 +80,7 @@ func TestRelayChatStartsASession(t *testing.T) {
 	m, h := relayFor(t, rc)
 	header := ids.created()
 	header.Set("X-Request-Id", "req_relay")
-	m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: "/v1/agents/" + string(ids.agent) + "/sessions", Header: relayUser, Status: 201, RespHeader: header,
+	m.Expect(testkit.Exchange{Op: "createSessionTurn", Path: "/v1/turns/agents/" + string(ids.agent) + "/sessions", Header: relayUser, Status: 201, RespHeader: header,
 		Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message","metadata":{"plan":"pro"},"functions":` + relayFunctionsBody + `}`,
 		SSE:  []string{"data: {\"type\":\"start\"}\n\n", "data: {\"type\":\"finish\"}\n\n", "data: [DONE]\n\n"}})
 	// An unknown key is ignored, regenerate means nothing without a Session, and the browser
@@ -100,7 +100,7 @@ func TestRelayChatResumesASession(t *testing.T) {
 	ids := newChatIDs()
 	m, h := relayFor(t, &ba.RelayContext{AgentID: ids.agent, UserID: "user-1"})
 	// messageId names the message to regenerate, so a submit ignores it.
-	m.Expect(testkit.Exchange{Op: "resumeSessionTurn", Path: "/v1/agents/" + string(ids.agent) + "/sessions/" + string(ids.session), Header: relayUser,
+	m.Expect(testkit.Exchange{Op: "resumeSessionTurn", Path: "/v1/turns/agents/" + string(ids.agent) + "/sessions/" + string(ids.session), Header: relayUser,
 		RespHeader: http.Header{"X-Ba-Turn-Id": {ids.turn}}, SSE: []string{"data: a\n\n"},
 		Body: `{"messages":[` + chatMessage + `],"trigger":"submit-message"}`})
 	rec := relayPost(h, `{"op":"chat","sessionId":"`+string(ids.session)+`","trigger":"submit-message","messageId":"a1","message":`+chatMessage+`}`)
@@ -112,7 +112,7 @@ func TestRelayChatResumesASession(t *testing.T) {
 func TestRelayChatRegenerates(t *testing.T) {
 	ids := newChatIDs()
 	rc := &ba.RelayContext{AgentID: ids.agent, UserID: "user-1", Functions: relayFunctions(t), Metadata: ba.Metadata{"plan": "pro"}}
-	session := "/v1/agents/" + string(ids.agent) + "/sessions/" + string(ids.session)
+	session := "/v1/turns/agents/" + string(ids.agent) + "/sessions/" + string(ids.session)
 	for name, tc := range map[string]struct{ request, body string }{
 		"from a message":  {`"messageId":"a1",`, `"messageId":"a1",`},
 		"the last answer": {``, ``},
@@ -143,7 +143,7 @@ func TestRelayToolApprovals(t *testing.T) {
 	m, h := relayFor(t, &ba.RelayContext{AgentID: ids.agent, UserID: "user-1", Functions: relayFunctions(t)})
 	// Only the last step's answered tool parts count, and the continuation carries the
 	// Functions again.
-	m.Expect(testkit.Exchange{Op: "continueToolApprovals", Path: "/v1/agents/" + string(ids.agent) + "/sessions/" + string(ids.session) + "/tool-approvals/continue", Header: relayUser,
+	m.Expect(testkit.Exchange{Op: "continueToolApprovals", Path: "/v1/turns/agents/" + string(ids.agent) + "/sessions/" + string(ids.session) + "/tool-approvals/continue", Header: relayUser,
 		RespHeader: http.Header{"X-Ba-Turn-Id": {ids.turn}}, SSE: []string{"data: a\n\n"},
 		Body: `{"decisions":[{"approvalId":"ap2","approved":true,"reason":"fine"},{"approvalId":"ap3","approved":false}],"functions":` + relayFunctionsBody + `}`})
 	rec := relayPost(h, `{"op":"chat","sessionId":"`+string(ids.session)+`","message":`+relayApprovalMessage+`}`)
@@ -324,6 +324,7 @@ func TestRelayResolveContext(t *testing.T) {
 func TestRelayAPIErrorsPassThrough(t *testing.T) {
 	ids := newChatIDs()
 	agent := "/v1/agents/" + string(ids.agent)
+	turns := "/v1/turns/agents/" + string(ids.agent)
 	session := agent + "/sessions/" + string(ids.session)
 	sessionID := string(ids.session)
 	steer := `{"op":"steer","sessionId":"` + sessionID + `","requestId":"r1","message":` + chatMessage + `}`
@@ -333,9 +334,9 @@ func TestRelayAPIErrorsPassThrough(t *testing.T) {
 		status               int
 		code, message        string
 	}{
-		{"chat on a new Session", "createSessionTurn", agent + "/sessions", `{"op":"chat","message":` + chatMessage + `}`, nil, 404, "not_found", "Agent not found"},
-		{"chat on a Session", "resumeSessionTurn", session, `{"op":"chat","sessionId":"` + sessionID + `","message":` + chatMessage + `}`, nil, 404, "not_found", "Session not found"},
-		{"approval", "continueToolApprovals", session + "/tool-approvals/continue", `{"op":"chat","sessionId":"` + sessionID + `","message":` + relayApprovalMessage + `}`, nil, 409, "approval_not_pending", "Nothing waits"},
+		{"chat on a new Session", "createSessionTurn", turns + "/sessions", `{"op":"chat","message":` + chatMessage + `}`, nil, 404, "not_found", "Agent not found"},
+		{"chat on a Session", "resumeSessionTurn", turns + "/sessions/" + sessionID, `{"op":"chat","sessionId":"` + sessionID + `","message":` + chatMessage + `}`, nil, 404, "not_found", "Session not found"},
+		{"approval", "continueToolApprovals", turns + "/sessions/" + sessionID + "/tool-approvals/continue", `{"op":"chat","sessionId":"` + sessionID + `","message":` + relayApprovalMessage + `}`, nil, 409, "approval_not_pending", "Nothing waits"},
 		{"history", "listSessionMessages", session + "/messages", `{"op":"history","sessionId":"` + sessionID + `"}`, relayHistoryQuery, 404, "not_found", "Session not found"},
 		{"steer not available", "submitSessionInput", session + "/inputs", steer, nil, 409, "steer_not_available", "No Turn is running"},
 		{"steer idempotency conflict", "submitSessionInput", session + "/inputs", steer, nil, 409, "input_idempotency_conflict", "Different message"},

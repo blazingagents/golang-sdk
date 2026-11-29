@@ -75,7 +75,7 @@ func (r *runnerTurn) frame(name, input string, deadline time.Time) string {
 func (r *runnerTurn) turn(hang bool, chunks ...string) { r.turnEvery(time.Second, hang, chunks...) }
 
 func (r *runnerTurn) turnEvery(interval time.Duration, hang bool, chunks ...string) {
-	r.m.Expect(testkit.Exchange{Op: "resumeSessionTurn", Path: fmt.Sprintf("/v1/agents/%s/sessions/%s", r.agent, r.session),
+	r.m.Expect(testkit.Exchange{Op: "resumeSessionTurn", Path: fmt.Sprintf("/v1/turns/agents/%s/sessions/%s", r.agent, r.session),
 		BodyFunc: func([]byte) error { return nil }, SSE: chunks, Interval: interval, Hang: hang,
 		RespHeader: http.Header{"X-Ba-Turn-Id": {testkit.ID(op.IDPatterns["TurnID"])}}})
 }

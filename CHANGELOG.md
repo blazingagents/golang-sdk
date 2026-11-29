@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The SDK sends the four Turn operations to `/v1/turns/agents/...`. Chat create, chat resume, the tool approval continuation and generation send these requests, and no method or signature changes.
+
+  | Operation | Was | Now |
+  | --- | --- | --- |
+  | Chat create | `POST /v1/agents/{agentId}/sessions` | `POST /v1/turns/agents/{agentId}/sessions` |
+  | Chat resume and regenerate | `POST /v1/agents/{agentId}/sessions/{sessionId}` | `POST /v1/turns/agents/{agentId}/sessions/{sessionId}` |
+  | Tool approval continuation | `POST /v1/agents/{agentId}/sessions/{sessionId}/tool-approvals/continue` | `POST /v1/turns/agents/{agentId}/sessions/{sessionId}/tool-approvals/continue` |
+  | Generation | `POST /v1/agents/{agentId}/generation` | `POST /v1/turns/agents/{agentId}/generation` |
+
+  Steering, stopping, forking, reading and deleting a Session stay where they were. This SDK needs a platform that serves the new paths.
+
 ## 0.14.0 (2026-11-28)
 
 ### Added
