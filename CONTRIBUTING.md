@@ -82,13 +82,13 @@ A params struct ends in `Params` and is usually named for its operation (`Create
 ## Rules
 
 - Comments explain a non-obvious why. Code says what.
-- Breaking changes follow the two-step policy in `AGENTS.md`.
+- Breaking changes follow the one-release, no-compatibility policy in `AGENTS.md`.
 
 ## Releasing
 
 A release is a git tag. The Go module proxy (`proxy.golang.org`) caches a tagged version's contents the first time anyone fetches it, and `sum.golang.org` records its checksum. Deleting or moving the tag afterwards does not change what users download, and retagging different contents makes their builds fail checksum verification. Treat a pushed tag as permanent.
 
-1. In a PR, set `Version` in `client.go` to `X.Y.Z` (it goes into the User-Agent) and rename the `CHANGELOG.md` heading from `unreleased` to the release, or add a `## X.Y.Z` entry. A release that deprecates or removes something shows the migration, as `AGENTS.md` requires. A version with a suffix, such as `X.Y.Z-rc.1`, becomes a prerelease.
+1. In a PR, set `Version` in `client.go` to `X.Y.Z` (it goes into the User-Agent) and rename the `CHANGELOG.md` heading from `unreleased` to the release, or add a `## X.Y.Z` entry. A release that removes or renames something shows the migration, as `AGENTS.md` requires. A version with a suffix, such as `X.Y.Z-rc.1`, becomes a prerelease.
 2. After the PR merges and CI on `main` is green, run the Release workflow by hand on `main` (Actions > Release > Run workflow). This is a dry run: it runs the gate and the checks below against `main` and shows the release notes in the run summary, but creates nothing.
 3. Tag the merge commit and push the tag:
 
